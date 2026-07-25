@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MapForge — Free D&D Battle Map Maker & Token Creator</title>
+<meta name="description" content="Free browser battle map maker for D&D and Pathfinder. Paint terrain, turn any image into a token, hide areas with fog of war, and export player-safe PNGs for Discord or play-by-post. No account, no install, works offline.">
+<link rel="canonical" href="https://eltacolibre.github.io/mapforge/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MapForge — Free D&D Battle Map Maker & Token Creator">
+<meta property="og:description" content="Paint a battle map, make tokens from any image, drop fog of war, export a player-safe PNG. Free, in your browser, no sign-up.">
+<meta property="og:url" content="https://eltacolibre.github.io/mapforge/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>⚔️</text></svg>">
+<style>
+  :root{
+    --bg:#17181c; --panel:#1f2127; --panel2:#262932; --edge:#33363f;
+    --text:#e8e6e0; --dim:#9a9da8; --accent:#c9a227; --accent2:#7048c8;
+    --danger:#d43d3d; --ok:#3dae5b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden;}
+  body{background:var(--bg); color:var(--text); font:14px/1.4 system-ui,Segoe UI,sans-serif;}
+  button{font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--edge);
+    border-radius:6px; padding:5px 10px; cursor:pointer; white-space:nowrap;}
+  button:hover{border-color:var(--accent); }
+  button.on{background:var(--accent); color:#1a1408; border-color:var(--accent); font-weight:600;}
+  input,select,textarea{font:inherit; color:var(--text); background:var(--panel2);
+    border:1px solid var(--edge); border-radius:6px; padding:5px 8px;}
+  input:focus,select:focus{outline:none; border-color:var(--accent);}
+  h3{font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0 0 8px;}
+  #app{display:flex; flex-direction:column; height:100%;}
+
+  #topbar{display:flex; align-items:center; gap:6px; padding:8px 10px; background:var(--panel);
+    border-bottom:1px solid var(--edge); flex-wrap:wrap;}
+  #topbar .logo{font-weight:700; font-size:16px; color:var(--accent); margin-right:6px;}
+  #mapName{width:170px;}
+  #topbar .spacer{flex:1;}
+  #topbar a.link{display:inline-block; text-decoration:none; color:var(--text); background:var(--panel2);
+    border:1px solid var(--edge); border-radius:6px; padding:5px 10px; white-space:nowrap;}
+  #topbar a.link:hover{border-color:var(--accent);}
+  #topbar a.tip{color:var(--accent); border-color:#4a3f1e;}
+  #topbar a.tip:hover{background:var(--accent); color:#1a1408;}
+
+  .support{margin-top:14px; padding:12px 14px; border:1px solid var(--edge); border-radius:8px;
+    background:var(--panel2); display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12.5px;}
+  .support p{flex:1; min-width:200px; color:var(--dim); line-height:1.5;}
+  .support a{display:inline-block; text-decoration:none; padding:6px 12px; border-radius:6px;
+    border:1px solid var(--edge); color:var(--text); background:var(--panel); white-space:nowrap;}
+  .support a:hover{border-color:var(--accent);}
+  .support a.primary{background:var(--accent); color:#1a1408; border-color:var(--accent); font-weight:600;}
+
+  #main{display:flex; flex:1; min-height:0;}
+  #left{width:200px; background:var(--panel); border-right:1px solid var(--edge);
+    display:flex; flex-direction:column; overflow-y:auto; padding:10px; gap:10px;}
+  #tools{display:grid; grid-template-columns:1fr 1fr; gap:5px;}
+  #tools button{display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 2px; font-size:11px;}
+  #tools button .ic{font-size:18px;}
+  #palette{display:flex; flex-direction:column; gap:8px;}
+  .swatches{display:grid; grid-template-columns:repeat(4,1fr); gap:4px;}
+  .swatch{height:30px; border-radius:5px; border:2px solid var(--edge); cursor:pointer;}
+  .swatch.on{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent);}
+  .emojis{display:grid; grid-template-columns:repeat(5,1fr); gap:2px;}
+  .emojis button{font-size:18px; padding:3px 0; border-radius:5px;}
+  .row{display:flex; gap:5px; align-items:center; flex-wrap:wrap;}
+  .hint{font-size:12px; color:var(--dim);}
+  .swname{font-size:11px; color:var(--dim); min-height:14px;}
+
+  #canvasWrap{flex:1; position:relative; min-width:0;}
+  #cv{position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block;}
+
+  #right{width:230px; background:var(--panel); border-left:1px solid var(--edge);
+    display:flex; flex-direction:column; overflow-y:auto; padding:10px; gap:10px;}
+  #libGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px;}
+  .libItem{position:relative; border:2px solid var(--edge); border-radius:8px; padding:4px 2px;
+    cursor:pointer; text-align:center; background:var(--panel2);}
+  .libItem.on{border-color:var(--accent);}
+  .libItem img{width:44px; height:44px; display:block; margin:0 auto;}
+  .libItem .nm{font-size:10px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .libItem .del{position:absolute; top:-6px; right:-6px; width:18px; height:18px; line-height:15px;
+    padding:0; border-radius:50%; background:var(--danger); border:none; font-size:11px; display:none;}
+  .libItem:hover .del{display:block;}
+  #selPanel{display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--edge); padding-top:10px;}
+  #selPanel label{font-size:12px; color:var(--dim); display:flex; align-items:center; gap:6px; justify-content:space-between;}
+  #selPanel input[type=text]{width:120px;}
+  #selPanel select{width:120px;}
+
+  .modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none;
+    align-items:center; justify-content:center; z-index:50;}
+  .modal.open{display:flex;}
+  .box{background:var(--panel); border:1px solid var(--edge); border-radius:12px;
+    padding:18px; width:min(480px, 94vw); max-height:90vh; overflow-y:auto;
+    display:flex; flex-direction:column; gap:12px;}
+  .box h2{font-size:17px; color:var(--accent);}
+  .frow{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .frow label{color:var(--dim); font-size:13px; min-width:70px;}
+  .tabs{display:flex; gap:4px;}
+  .tabs button{flex:1;}
+  #tkPrev{border-radius:50%; background:#111; cursor:grab; touch-action:none;}
+  .ringBtn{width:26px; height:26px; border-radius:50%; padding:0; border:2px solid var(--edge);}
+  .ringBtn.on{border-color:#fff;}
+  .saveRow{display:flex; gap:6px; align-items:center; justify-content:space-between;
+    background:var(--panel2); border:1px solid var(--edge); border-radius:6px; padding:6px 8px;}
+  #toast{position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#000;
+    border:1px solid var(--accent); color:var(--text); padding:8px 16px; border-radius:8px;
+    z-index:99; display:none; max-width:80vw;}
+  kbd{background:var(--panel2); border:1px solid var(--edge); border-radius:4px; padding:1px 6px; font-size:12px;}
+  .helpGrid{display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13px;}
+  hr{border:none; border-top:1px solid var(--edge);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <span class="logo">⚔️ MapForge</span>
+    <input id="mapName" value="New Map" title="Map name">
+    <button id="btnNew">🗺️ Map…</button>
+    <button id="btnSaves">💾 Save / Load</button>
+    <button id="btnExportGM">📷 GM PNG</button>
+    <button id="btnExportPl">📷 Player PNG</button>
+    <span class="spacer"></span>
+    <button id="btnPlayerView" title="Preview what players see (fog opaque, hidden tokens removed)">👁 Player view</button>
+    <button id="btnGrid" class="on" title="Toggle grid (G)">▦ Grid</button>
+    <button id="btnNames" class="on" title="Toggle name labels (N)">🏷 Names</button>
+    <button id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+    <button id="btnHelp">?</button>
+    <a class="link" href="https://bagquest.itch.io" target="_blank" rel="noopener" title="GM toolkits and adventures from Bagquest">📕 Adventures</a>
+    <a class="link tip" href="https://ko-fi.com/bagquest" target="_blank" rel="noopener" title="MapForge is free — tip the developer">☕ Tip</a>
+  </div>
+  <div id="main">
+    <div id="left">
+      <div>
+        <h3>Tools</h3>
+        <div id="tools">
+          <button data-tool="select" title="Select / move (V)"><span class="ic">🖱️</span>Select</button>
+          <button data-tool="paint" title="Paint terrain (B) — right-drag erases"><span class="ic">🖌️</span>Terrain</button>
+          <button data-tool="prop" title="Place props (P) — right-click removes"><span class="ic">🌲</span>Props</button>
+          <button data-tool="token" title="Place tokens (T)"><span class="ic">🙂</span>Tokens</button>
+          <button data-tool="fog" title="Fog of war (F) — right-drag reveals"><span class="ic">☁️</span>Fog</button>
+          <button data-tool="ruler" title="Measure distance (R)"><span class="ic">📏</span>Ruler</button>
+          <button data-tool="pan" title="Pan view (spacebar or middle-drag anywhere)"><span class="ic">✋</span>Pan</button>
+        </div>
+      </div>
+      <div id="palette"></div>
+    </div>
+    <div id="canvasWrap"><canvas id="cv"></canvas></div>
+    <div id="right">
+      <div>
+        <h3>Token Library <button id="btnNewToken" style="float:right; padding:1px 9px;">＋ New</button></h3>
+        <div id="libGrid"></div>
+        <div class="hint" id="libHint" style="margin-top:6px;">Click ＋ New to make a token from any image, then click the map to place it.</div>
+      </div>
+      <div id="selPanel"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Token creator ==================== -->
+<div class="modal" id="mToken"><div class="box">
+  <h2>Create a token</h2>
+  <div class="tabs">
+    <button id="tabImg" class="on">From image</button>
+    <button id="tabLetter">Colored disc</button>
+  </div>
+  <div id="tkImgRow" class="frow">
+    <input type="file" id="tkFile" accept="image/*">
+  </div>
+  <div class="frow" style="justify-content:center;">
+    <canvas id="tkPrev" width="220" height="220"></canvas>
+  </div>
+  <div class="frow" id="tkZoomRow">
+    <label>Zoom</label>
+    <input type="range" id="tkZoom" min="1" max="4" step="0.02" value="1" style="flex:1;">
+    <span class="hint">drag preview to reposition</span>
+  </div>
+  <div class="frow" id="tkLetterRow" style="display:none;">
+    <label>Letters</label><input id="tkLetter" maxlength="3" value="A" style="width:60px;">
+    <label>Fill</label><input type="color" id="tkColor" value="#7048c8">
+  </div>
+  <div class="frow">
+    <label>Ring</label>
+    <button class="ringBtn" data-ring="#3d7bd4" style="background:#3d7bd4;" title="Player"></button>
+    <button class="ringBtn" data-ring="#3dae5b" style="background:#3dae5b;" title="Ally"></button>
+    <button class="ringBtn on" data-ring="#d43d3d" style="background:#d43d3d;" title="Enemy"></button>
+    <button class="ringBtn" data-ring="#c9a227" style="background:#c9a227;" title="Boss"></button>
+    <button class="ringBtn" data-ring="#8a8f98" style="background:#8a8f98;" title="Neutral"></button>
+    <input type="color" id="tkRingCustom" value="#d43d3d" title="Custom ring color">
+  </div>
+  <div class="frow">
+    <label>Name</label><input id="tkName" placeholder="Goblin" style="flex:1;">
+  </div>
+  <div class="frow">
+    <label>Size</label>
+    <select id="tkSize">
+      <option value="1">Tiny / Small / Medium (1×1)</option>
+      <option value="2">Large (2×2)</option>
+      <option value="3">Huge (3×3)</option>
+      <option value="4">Gargantuan (4×4)</option>
+    </select>
+  </div>
+  <div class="frow" style="justify-content:flex-end;">
+    <button id="tkCancel">Cancel</button>
+    <button id="tkSave" class="on">Add to library</button>
+  </div>
+</div></div>
+
+<!-- ==================== New / resize map ==================== -->
+<div class="modal" id="mNew"><div class="box">
+  <h2>Map setup</h2>
+  <div class="frow"><label>Name</label><input id="nmName" style="flex:1;"></div>
+  <div class="frow">
+    <label>Width</label><input id="nmCols" type="number" min="5" max="100" value="30" style="width:80px;">
+    <label>Height</label><input id="nmRows" type="number" min="5" max="100" value="20" style="width:80px;">
+    <span class="hint">squares (5 ft each)</span>
+  </div>
+  <div class="frow">
+    <button id="nmCreate" class="on">Create blank map</button>
+    <button id="nmResize">Resize current map</button>
+  </div>
+  <hr>
+  <h3>Background image</h3>
+  <div class="hint">Drop in a map image (from the internet, a book scan, your own art) and paint/place on top of it. "Stretch" fits it exactly to the grid.</div>
+  <div class="frow">
+    <input type="file" id="nmBgFile" accept="image/*">
+  </div>
+  <div class="frow">
+    <label>Fit</label>
+    <select id="nmBgMode"><option value="stretch">Stretch to grid</option><option value="cover">Cover (crop)</option></select>
+    <button id="nmBgClear">Remove background</button>
+  </div>
+  <div class="frow" style="justify-content:flex-end;"><button id="nmClose">Close</button></div>
+</div></div>
+
+<!-- ==================== Save / load ==================== -->
+<div class="modal" id="mSaves"><div class="box">
+  <h2>Save / Load</h2>
+  <div class="frow">
+    <input id="svName" placeholder="Save name" style="flex:1;">
+    <button id="svSave" class="on">💾 Save</button>
+  </div>
+  <div id="svList" style="display:flex; flex-direction:column; gap:6px;"></div>
+  <hr>
+  <div class="frow">
+    <button id="svExport">⬇ Export map file (.json)</button>
+    <input type="file" id="svImportFile" accept=".json" style="display:none;">
+    <button id="svImport">⬆ Import map file</button>
+  </div>
+  <div class="hint">Saves live in this browser. Export a .json to back up or share a map (tokens included).</div>
+  <div class="frow" style="justify-content:flex-end;"><button id="svClose">Close</button></div>
+</div></div>
+
+<!-- ==================== Help ==================== -->
+<div class="modal" id="mHelp"><div class="box">
+  <h2>⚔️ MapForge quick start</h2>
+  <div style="font-size:13px; display:flex; flex-direction:column; gap:8px;">
+    <div><b style="color:var(--accent)">1. Build a map</b> — pick <b>Terrain</b>, choose a surface, and drag on the grid to paint. Right-drag erases. Or load an existing map image via <b>🗺️ Map… → Background image</b>. Add trees, doors, furniture with <b>Props</b>.</div>
+    <div><b style="color:var(--accent)">2. Make tokens</b> — click <b>＋ New</b> in the Token Library. Upload any picture (art, a photo, a screenshot); zoom/drag to frame it in the circle, pick a ring color and size. It's saved forever, reusable on every map.</div>
+    <div><b style="color:var(--accent)">3. Play</b> — click a library token, then click the map to drop copies. Use <b>Select</b> to drag tokens around (they snap to the grid; hold <kbd>Alt</kbd> for free movement). Click a token to set HP/notes or mark it dead. <b>Ruler</b> measures in feet (5e and Pathfinder). <b>Fog</b> hides areas — right-drag to reveal as players explore.</div>
+    <div><b style="color:var(--accent)">4. Share</b> — <b>📷 Player PNG</b> exports an image with fog solid and hidden tokens removed: perfect for play-by-post or Discord. <b>👁 Player view</b> shows the same live, for screen sharing. <b>💾 Save/Load</b> keeps multiple maps; export .json to back up.</div>
+    <hr>
+    <div class="helpGrid">
+      <kbd>V B P T F R H</kbd><span>switch tools</span>
+      <kbd>Space / middle-drag</kbd><span>pan · <kbd>scroll</kbd> zoom</span>
+      <kbd>Ctrl+Z / Ctrl+Y</kbd><span>undo / redo</span>
+      <kbd>Del</kbd><span>delete selected · <kbd>arrows</kbd> nudge</span>
+      <kbd>G / N</kbd><span>toggle grid / name labels</span>
+    </div>
+  </div>
+  <div class="support">
+    <p><b style="color:var(--accent)">MapForge is free and always will be.</b> Everything stays in your browser — no account, no upload, no subscription. If it saved you an evening of prep, a coffee keeps it going.</p>
+    <a class="primary" href="https://ko-fi.com/bagquest" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+    <a href="https://bagquest.itch.io" target="_blank" rel="noopener">📕 GM toolkits</a>
+    <a href="https://eltacolibre.github.io/dice-tray/" target="_blank" rel="noopener">🎲 Dice Tray</a>
+  </div>
+  <div class="frow" style="justify-content:flex-end;"><button id="helpClose" class="on">Let's roll 🎲</button></div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================== constants & state ============================== */
+const CELL = 64;
+const LSK = {images:'mapforge.images', library:'mapforge.library', maps:'mapforge.maps', auto:'mapforge.autosave', seen:'mapforge.seen'};
+const TERRAINS = [
+  {name:'Erase', color:null},
+  {name:'Grass',       color:'#4d7c43', speck:'#3c6534'},
+  {name:'Dirt',        color:'#7a5c3e', speck:'#654a30'},
+  {name:'Stone floor', color:'#8a8d93', speck:'#75787e'},
+  {name:'Wall',        color:'#3b3f46', speck:'#2e3138', wall:true},
+  {name:'Water',       color:'#3f6fa8', speck:'#5585bd'},
+  {name:'Deep water',  color:'#2c4f7c', speck:'#24426a'},
+  {name:'Sand',        color:'#d9c58a', speck:'#c7b276'},
+  {name:'Wood floor',  color:'#9a6f47', speck:'#875f3b'},
+  {name:'Road',        color:'#a89f8d', speck:'#968d7b'},
+  {name:'Lava',        color:'#c94a1d', speck:'#e8722d'},
+  {name:'Snow',        color:'#e8edf2', speck:'#d5dde6'},
+  {name:'Swamp',       color:'#5a6b45', speck:'#495838'},
+];
+const EMOJIS = ['🌲','🌳','🌿','🍄','🪨','⛰️','🗿','🔥','🕯️','💧','⛲','🚪','🪟','📦','🛢️','⚱️','🛏️','🪑','🍺','⚔️','🛡️','🏹','💀','🦴','🕸️','🐉','🐺','🐴','🛶','⛺','🚩','💎','🗝️','📜','🧪','⚰️','🪵','🕳️','🏰','⭐'];
+
+function newMapState(name, cols, rows){
+  return {v:1, name, cols, rows,
+    terrain:new Array(cols*rows).fill(0),
+    fog:new Array(cols*rows).fill(0),
+    props:[], tokens:[], bg:null, showGrid:true, showNames:true};
+}
+function loadJSON(k, fb){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):fb; }catch(e){ return fb; } }
+function saveLS(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch(e){ toast('⚠ Browser storage is full — export your map as .json to back it up.'); return false; } }
+
+let state = newMapState('New Map', 30, 20);
+let images = loadJSON(LSK.images, {});
+let library = loadJSON(LSK.library, []);
+const imgCache = {};
+let view = {x:0, y:0, scale:1};
+let tool='select', activeTerrain=1, brushSize=1, activeEmoji='🌲', propSize=1, fogErase=false, playerView=false;
+let armedLib = -1, selection = null, drag = null, spaceHeld = false;
+let hover = null; // {wx,wy}
+let undoStack=[], redoStack=[];
+
+const cv = document.getElementById('cv');
+const wrap = document.getElementById('canvasWrap');
+const ctx = cv.getContext('2d');
+const terrainCv = document.createElement('canvas'); let terrainDirty = true;
+const fogCv = document.createElement('canvas');     let fogDirty = true;
+
+const $ = id => document.getElementById(id);
+function idx(c,r){ return r*state.cols + c; }
+function inMap(c,r){ return c>=0 && r>=0 && c<state.cols && r<state.rows; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function uid(){ return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function h2(a,b,i){ const s=Math.sin(a*127.1+b*311.7+i*74.7)*43758.5453; return s-Math.floor(s); }
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+let toastT = null;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block';
+  clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none', 3200); }
+
+function ensureImg(id){
+  if(!id || imgCache[id] || !images[id]) return;
+  const im = new Image();
+  imgCache[id] = im;
+  im.onload = ()=>draw();
+  im.src = images[id];
+}
+
+/* ============================== undo ============================== */
+function snapshot(){ return JSON.stringify({cols:state.cols, rows:state.rows, terrain:state.terrain,
+  fog:state.fog, props:state.props, tokens:state.tokens, bg:state.bg}); }
+function pushUndo(){ undoStack.push(snapshot()); if(undoStack.length>40) undoStack.shift(); redoStack.length=0; }
+function applySnap(s){ const o=JSON.parse(s); Object.assign(state, o);
+  terrainDirty=fogDirty=true; selection=null; updateSelPanel(); draw(); scheduleAutosave(); }
+function undo(){ if(!undoStack.length) return; redoStack.push(snapshot()); applySnap(undoStack.pop()); }
+function redo(){ if(!redoStack.length) return; undoStack.push(snapshot()); applySnap(redoStack.pop()); }
+
+/* ============================== rendering ============================== */
+function renderTerrainCv(){
+  const W=state.cols*CELL, H=state.rows*CELL;
+  if(terrainCv.width!==W || terrainCv.height!==H){ terrainCv.width=W; terrainCv.height=H; }
+  const c = terrainCv.getContext('2d');
+  c.clearRect(0,0,W,H);
+  for(let r=0;r<state.rows;r++) for(let cc=0;cc<state.cols;cc++){
+    const t = state.terrain[idx(cc,r)];
+    if(!t) continue;
+    const T = TERRAINS[t], x=cc*CELL, y=r*CELL;
+    c.fillStyle = T.color; c.fillRect(x,y,CELL,CELL);
+    c.fillStyle = T.speck;
+    for(let i=0;i<5;i++)
+      c.fillRect(x+4+h2(cc,r,i)*(CELL-11), y+4+h2(cc,r,i+9)*(CELL-11), 3, 3);
+    if(T.wall){
+      c.fillStyle='rgba(255,255,255,.13)'; c.fillRect(x,y,CELL,3); c.fillRect(x,y,3,CELL);
+      c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(x,y+CELL-3,CELL,3); c.fillRect(x+CELL-3,y,3,CELL);
+    }
+  }
+  terrainDirty = false;
+}
+function renderFogCv(){
+  const W=state.cols*CELL, H=state.rows*CELL;
+  if(fogCv.width!==W || fogCv.height!==H){ fogCv.width=W; fogCv.height=H; }
+  const c = fogCv.getContext('2d');
+  c.clearRect(0,0,W,H);
+  c.fillStyle = '#0a0b0e';
+  for(let r=0;r<state.rows;r++) for(let cc=0;cc<state.cols;cc++)
+    if(state.fog[idx(cc,r)]) c.fillRect(cc*CELL, r*CELL, CELL, CELL);
+  fogDirty = false;
+}
+function drawGrid(c){
+  const W=state.cols*CELL, H=state.rows*CELL;
+  c.strokeStyle='rgba(8,10,14,.45)'; c.lineWidth=1;
+  c.beginPath();
+  for(let i=0;i<=state.cols;i++){ c.moveTo(i*CELL,0); c.lineTo(i*CELL,H); }
+  for(let i=0;i<=state.rows;i++){ c.moveTo(0,i*CELL); c.lineTo(W,i*CELL); }
+  c.stroke();
+}
+function drawBg(c){
+  if(!state.bg) return;
+  const im = imgCache[state.bg.imgId];
+  if(!im || !im.complete || !im.naturalWidth) return;
+  const W=state.cols*CELL, H=state.rows*CELL;
+  if(state.bg.mode==='cover'){
+    const s = Math.max(W/im.naturalWidth, H/im.naturalHeight);
+    const w = im.naturalWidth*s, h = im.naturalHeight*s;
+    c.save(); c.beginPath(); c.rect(0,0,W,H); c.clip();
+    c.drawImage(im, (W-w)/2, (H-h)/2, w, h); c.restore();
+  } else {
+    c.drawImage(im, 0, 0, W, H);
+  }
+}
+function tokenVisible(t){ // any cell of the token unfogged?
+  for(let r=t.row; r<t.row+t.size; r++) for(let c=t.col; c<t.col+t.size; c++)
+    if(inMap(Math.floor(c),Math.floor(r)) && !state.fog[idx(Math.floor(c),Math.floor(r))]) return true;
+  return false;
+}
+function drawToken(c, t){
+  const x=t.col*CELL, y=t.row*CELL, s=t.size*CELL;
+  const im = imgCache[t.imgId];
+  if(im && im.complete && im.naturalWidth) c.drawImage(im, x+2, y+2, s-4, s-4);
+  else { c.fillStyle='#555'; c.beginPath(); c.arc(x+s/2,y+s/2,s/2-4,0,Math.PI*2); c.fill(); }
+  if(t.dead){
+    c.strokeStyle='rgba(220,40,40,.92)'; c.lineWidth=Math.max(4, s*0.06); c.lineCap='round';
+    const m=s*0.2;
+    c.beginPath(); c.moveTo(x+m,y+m); c.lineTo(x+s-m,y+s-m); c.moveTo(x+s-m,y+m); c.lineTo(x+m,y+s-m); c.stroke();
+  }
+  if(t.note){
+    c.font='bold 13px system-ui'; const w=c.measureText(t.note).width;
+    rr(c, x+s-w-14, y-6, w+12, 19, 6); c.fillStyle='rgba(12,12,16,.85)'; c.fill();
+    c.fillStyle='#ffd66e'; c.textAlign='left'; c.textBaseline='middle';
+    c.fillText(t.note, x+s-w-8, y+4);
+  }
+  if(state.showNames && t.name){
+    c.font='bold 12px system-ui'; const w=c.measureText(t.name).width;
+    rr(c, x+s/2-w/2-6, y+s+1, w+12, 17, 6); c.fillStyle='rgba(12,12,16,.78)'; c.fill();
+    c.fillStyle='#fff'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(t.name, x+s/2, y+s+10);
+  }
+  if(selection && selection.kind==='token' && selection.id===t.id){
+    c.strokeStyle='#c9a227'; c.lineWidth=3; c.setLineDash([7,5]);
+    c.strokeRect(x-2, y-2, s+4, s+4); c.setLineDash([]);
+  }
+}
+function drawProp(c, p){
+  const x=p.col*CELL, y=p.row*CELL, s=p.size*CELL;
+  c.font = (s*0.8)+'px serif'; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText(p.emoji, x+s/2, y+s/2+s*0.04);
+  if(selection && selection.kind==='prop' && selection.id===p.id){
+    c.strokeStyle='#c9a227'; c.lineWidth=3; c.setLineDash([7,5]);
+    c.strokeRect(x-2, y-2, s+4, s+4); c.setLineDash([]);
+  }
+}
+function paintWorld(c, o){
+  const W=state.cols*CELL, H=state.rows*CELL;
+  c.fillStyle='#2a2d33'; c.fillRect(0,0,W,H);
+  drawBg(c);
+  if(terrainDirty) renderTerrainCv();
+  c.drawImage(terrainCv, 0, 0);
+  if(state.showGrid) drawGrid(c);
+  for(const p of state.props) drawProp(c, p);
+  for(const t of state.tokens){
+    if(o.player && !tokenVisible(t)) continue;
+    drawToken(c, t);
+  }
+  if(fogDirty) renderFogCv();
+  c.globalAlpha = o.player ? 1 : 0.55;
+  c.drawImage(fogCv, 0, 0);
+  c.globalAlpha = 1;
+  c.strokeStyle='#000'; c.lineWidth=3; c.strokeRect(0,0,W,H);
+}
+function draw(){
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#17181c'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(dpr*view.scale, 0, 0, dpr*view.scale, -view.x*dpr*view.scale, -view.y*dpr*view.scale);
+  paintWorld(ctx, {player:playerView});
+  // brush preview
+  if(hover && (tool==='paint'||tool==='fog') && !drag){
+    const cc=Math.floor(hover.wx/CELL), r=Math.floor(hover.wy/CELL);
+    const o=Math.floor((brushSize-1)/2);
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=2/view.scale;
+    ctx.strokeRect((cc-o)*CELL, (r-o)*CELL, brushSize*CELL, brushSize*CELL);
+  }
+  // ruler
+  if(drag && drag.type==='ruler'){
+    const sx=(drag.sc.c+0.5)*CELL, sy=(drag.sc.r+0.5)*CELL;
+    ctx.strokeStyle='#ffd66e'; ctx.lineWidth=3/view.scale; ctx.setLineDash([10/view.scale,7/view.scale]);
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(drag.ex, drag.ey); ctx.stroke(); ctx.setLineDash([]);
+    const ec=Math.floor(drag.ex/CELL), er=Math.floor(drag.ey/CELL);
+    const dx=Math.abs(ec-drag.sc.c), dy=Math.abs(er-drag.sc.r);
+    const d5 = Math.max(dx,dy)*5;
+    const dpf = (Math.max(dx,dy)+Math.floor(Math.min(dx,dy)/2))*5;
+    const label = d5+' ft'+(dpf!==d5 ? '  ·  PF '+dpf+' ft' : '');
+    const fs = 15/view.scale;
+    ctx.font = 'bold '+fs+'px system-ui';
+    const w = ctx.measureText(label).width;
+    rr(ctx, drag.ex+12/view.scale, drag.ey-24/view.scale, w+14/view.scale, fs*1.7, 5/view.scale);
+    ctx.fillStyle='rgba(10,10,14,.9)'; ctx.fill();
+    ctx.fillStyle='#ffd66e'; ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.fillText(label, drag.ex+19/view.scale, drag.ey-24/view.scale+fs*0.85);
+  }
+}
+
+/* ============================== coordinates & input ============================== */
+function toWorld(e){
+  const r = cv.getBoundingClientRect();
+  const mx = e.clientX-r.left, my = e.clientY-r.top;
+  return {wx: mx/view.scale + view.x, wy: my/view.scale + view.y, mx, my};
+}
+function cellAt(wx,wy){ return {c:Math.floor(wx/CELL), r:Math.floor(wy/CELL)}; }
+function brushApply(arr, wc, wr, val, dirtyFlag){
+  const o = Math.floor((brushSize-1)/2);
+  let changed = false;
+  for(let dr=0; dr<brushSize; dr++) for(let dc=0; dc<brushSize; dc++){
+    const c=wc-o+dc, r=wr-o+dr;
+    if(inMap(c,r) && arr[idx(c,r)]!==val){ arr[idx(c,r)]=val; changed=true; }
+  }
+  if(changed){ if(dirtyFlag==='t') terrainDirty=true; else fogDirty=true; }
+  return changed;
+}
+function floodFill(sc, sr, val){
+  if(!inMap(sc,sr)) return;
+  const target = state.terrain[idx(sc,sr)];
+  if(target===val) return;
+  const q=[[sc,sr]]; let n=0;
+  while(q.length && n<25000){
+    const [c,r]=q.pop();
+    if(!inMap(c,r) || state.terrain[idx(c,r)]!==target) continue;
+    state.terrain[idx(c,r)]=val; n++;
+    q.push([c+1,r],[c-1,r],[c,r+1],[c,r-1]);
+  }
+  terrainDirty=true;
+}
+function hitTest(wx,wy){
+  for(let i=state.tokens.length-1;i>=0;i--){
+    const t=state.tokens[i];
+    if(wx>=t.col*CELL && wx<(t.col+t.size)*CELL && wy>=t.row*CELL && wy<(t.row+t.size)*CELL)
+      return {kind:'token', id:t.id};
+  }
+  for(let i=state.props.length-1;i>=0;i--){
+    const p=state.props[i];
+    if(wx>=p.col*CELL && wx<(p.col+p.size)*CELL && wy>=p.row*CELL && wy<(p.row+p.size)*CELL)
+      return {kind:'prop', id:p.id};
+  }
+  return null;
+}
+function getSel(){
+  if(!selection) return null;
+  const arr = selection.kind==='token' ? state.tokens : state.props;
+  return arr.find(o=>o.id===selection.id) || null;
+}
+
+cv.addEventListener('contextmenu', e=>e.preventDefault());
+cv.addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  const p = toWorld(e);
+  if(e.button===1 || spaceHeld || tool==='pan'){
+    drag = {type:'pan', sx:e.clientX, sy:e.clientY, vx:view.x, vy:view.y}; return;
+  }
+  const cell = cellAt(p.wx, p.wy);
+  if(e.button===2){
+    if(tool==='paint'){ pushUndo(); brushApply(state.terrain, cell.c, cell.r, 0, 't'); drag={type:'paint', val:0}; draw(); }
+    else if(tool==='fog'){ pushUndo(); brushApply(state.fog, cell.c, cell.r, 0, 'f'); drag={type:'fog', val:0}; draw(); }
+    else if(tool==='prop'){
+      const hit = hitTest(p.wx,p.wy);
+      if(hit && hit.kind==='prop'){ pushUndo(); state.props = state.props.filter(o=>o.id!==hit.id); draw(); }
+    }
+    return;
+  }
+  if(e.button!==0) return;
+  switch(tool){
+    case 'select': {
+      const hit = hitTest(p.wx, p.wy);
+      selection = hit; updateSelPanel();
+      if(hit){
+        pushUndo();
+        const obj = getSel();
+        drag = {type:'move', obj, offx:p.wx-obj.col*CELL, offy:p.wy-obj.row*CELL, moved:false};
+      }
+      draw(); break;
+    }
+    case 'paint':
+      pushUndo();
+      if(paintFill){ floodFill(cell.c, cell.r, activeTerrain); draw(); }
+      else { brushApply(state.terrain, cell.c, cell.r, activeTerrain, 't'); drag={type:'paint', val:activeTerrain}; draw(); }
+      break;
+    case 'prop': {
+      pushUndo();
+      placePropAt(cell.c, cell.r);
+      drag = {type:'stamp', last:cell.c+','+cell.r};
+      break;
+    }
+    case 'token': placeTokenAt(p.wx, p.wy); break;
+    case 'fog':
+      pushUndo();
+      brushApply(state.fog, cell.c, cell.r, fogErase?0:1, 'f');
+      drag = {type:'fog', val:fogErase?0:1}; draw();
+      break;
+    case 'ruler': drag = {type:'ruler', sc:cell, ex:p.wx, ey:p.wy}; draw(); break;
+  }
+});
+cv.addEventListener('pointermove', e=>{
+  const p = toWorld(e);
+  hover = p;
+  if(!drag){ if(tool==='paint'||tool==='fog') draw(); return; }
+  switch(drag.type){
+    case 'pan':
+      view.x = drag.vx - (e.clientX-drag.sx)/view.scale;
+      view.y = drag.vy - (e.clientY-drag.sy)/view.scale;
+      draw(); break;
+    case 'paint': {
+      const c = cellAt(p.wx,p.wy);
+      if(brushApply(state.terrain, c.c, c.r, drag.val, 't')) draw();
+      break;
+    }
+    case 'fog': {
+      const c = cellAt(p.wx,p.wy);
+      if(brushApply(state.fog, c.c, c.r, drag.val, 'f')) draw();
+      break;
+    }
+    case 'move': {
+      const o = drag.obj;
+      let nc = (p.wx-drag.offx)/CELL, nr = (p.wy-drag.offy)/CELL;
+      if(!e.altKey){ nc = Math.round(nc); nr = Math.round(nr); }
+      nc = clamp(nc, 0, state.cols-o.size); nr = clamp(nr, 0, state.rows-o.size);
+      if(nc!==o.col || nr!==o.row){ o.col=nc; o.row=nr; drag.moved=true; draw(); }
+      break;
+    }
+    case 'stamp': {
+      const c = cellAt(p.wx,p.wy);
+      const key = c.c+','+c.r;
+      if(key!==drag.last){ drag.last=key; placePropAt(c.c, c.r); }
+      break;
+    }
+    case 'ruler': drag.ex=p.wx; drag.ey=p.wy; draw(); break;
+  }
+});
+cv.addEventListener('pointerup', e=>{
+  if(drag){
+    if(drag.type==='move' && !drag.moved) undoStack.pop();
+    const wasRuler = drag.type==='ruler';
+    drag = null;
+    if(wasRuler) draw();
+    scheduleAutosave();
+  }
+});
+cv.addEventListener('pointerleave', ()=>{ hover=null; if(!drag) draw(); });
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const p = toWorld(e);
+  const ns = clamp(view.scale * Math.exp(-e.deltaY*0.0012), 0.08, 5);
+  view.x = p.wx - p.mx/ns; view.y = p.wy - p.my/ns; view.scale = ns;
+  draw();
+}, {passive:false});
+
+function placePropAt(c, r){
+  const cc = clamp(c-Math.floor((propSize-1)/2), 0, state.cols-propSize);
+  const rr2 = clamp(r-Math.floor((propSize-1)/2), 0, state.rows-propSize);
+  if(!inMap(c,r)) return;
+  state.props.push({id:uid(), emoji:activeEmoji, col:cc, row:rr2, size:propSize});
+  draw();
+}
+function placeTokenAt(wx, wy){
+  if(armedLib<0 || !library[armedLib]){ toast('Pick a token in the library first (or create one with ＋ New).'); return; }
+  const it = library[armedLib];
+  const c = clamp(Math.floor(wx/CELL)-Math.floor((it.size-1)/2), 0, state.cols-it.size);
+  const r = clamp(Math.floor(wy/CELL)-Math.floor((it.size-1)/2), 0, state.rows-it.size);
+  if(state.cols<it.size || state.rows<it.size) return;
+  pushUndo();
+  const t = {id:uid(), imgId:it.imgId, name:it.name, size:it.size, col:c, row:r, note:'', dead:false};
+  state.tokens.push(t);
+  selection = {kind:'token', id:t.id}; updateSelPanel();
+  draw(); scheduleAutosave();
+}
+
+/* ============================== keyboard ============================== */
+window.addEventListener('keydown', e=>{
+  if(e.target.matches('input,textarea,select')) return;
+  if(e.code==='Space'){ spaceHeld=true; e.preventDefault(); return; }
+  if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
+  if(e.ctrlKey && e.key.toLowerCase()==='y'){ e.preventDefault(); redo(); return; }
+  const k = e.key.toLowerCase();
+  const tools = {v:'select', b:'paint', p:'prop', t:'token', f:'fog', r:'ruler', h:'pan'};
+  if(tools[k]){ setTool(tools[k]); return; }
+  if(k==='g'){ $('btnGrid').click(); return; }
+  if(k==='n'){ $('btnNames').click(); return; }
+  if(k==='escape'){ selection=null; armedLib=-1; renderLibrary(); updateSelPanel(); draw(); return; }
+  if(k==='delete' || k==='backspace'){ deleteSelection(); return; }
+  const sel = getSel();
+  if(sel && ['arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+    e.preventDefault(); pushUndo();
+    if(k==='arrowup') sel.row = clamp(sel.row-1, 0, state.rows-sel.size);
+    if(k==='arrowdown') sel.row = clamp(sel.row+1, 0, state.rows-sel.size);
+    if(k==='arrowleft') sel.col = clamp(sel.col-1, 0, state.cols-sel.size);
+    if(k==='arrowright') sel.col = clamp(sel.col+1, 0, state.cols-sel.size);
+    draw(); scheduleAutosave();
+  }
+});
+window.addEventListener('keyup', e=>{ if(e.code==='Space') spaceHeld=false; });
+
+function deleteSelection(){
+  if(!selection) return;
+  pushUndo();
+  if(selection.kind==='token') state.tokens = state.tokens.filter(o=>o.id!==selection.id);
+  else state.props = state.props.filter(o=>o.id!==selection.id);
+  selection=null; updateSelPanel(); draw(); scheduleAutosave();
+}
+
+/* ============================== tools & palette UI ============================== */
+let paintFill = false;
+function setTool(t){
+  tool = t;
+  document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on', b.dataset.tool===t));
+  cv.style.cursor = {select:'default', pan:'grab', ruler:'crosshair', paint:'crosshair', fog:'crosshair', prop:'copy', token:'copy'}[t] || 'default';
+  renderPalette();
+  draw();
+}
+document.querySelectorAll('#tools button').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+
+function renderPalette(){
+  const el = $('palette');
+  el.innerHTML = '';
+  const add = html => { const d=document.createElement('div'); d.innerHTML=html; while(d.firstChild) el.appendChild(d.firstChild); };
+  if(tool==='paint'){
+    add('<h3>Terrain</h3>');
+    const g = document.createElement('div'); g.className='swatches';
+    TERRAINS.forEach((T,i)=>{
+      const s = document.createElement('div');
+      s.className = 'swatch'+(i===activeTerrain?' on':'');
+      s.title = T.name;
+      s.style.background = T.color || 'repeating-linear-gradient(45deg,#333 0 6px,#222 6px 12px)';
+      s.onclick = ()=>{ activeTerrain=i; renderPalette(); };
+      g.appendChild(s);
+    });
+    el.appendChild(g);
+    add('<div class="swname">'+TERRAINS[activeTerrain].name+'</div>');
+    add('<h3 style="margin-top:6px;">Brush</h3>');
+    const row = document.createElement('div'); row.className='row';
+    [1,2,3,5].forEach(n=>{
+      const b=document.createElement('button'); b.textContent=n+'×'+n;
+      b.className = (!paintFill && brushSize===n) ? 'on' : '';
+      b.onclick=()=>{ brushSize=n; paintFill=false; renderPalette(); };
+      row.appendChild(b);
+    });
+    const fb=document.createElement('button'); fb.textContent='🪣 Fill';
+    fb.className = paintFill?'on':''; fb.title='Flood-fill a connected region';
+    fb.onclick=()=>{ paintFill=!paintFill; renderPalette(); };
+    row.appendChild(fb);
+    el.appendChild(row);
+    add('<div class="hint">Drag to paint · right-drag to erase</div>');
+  } else if(tool==='prop'){
+    add('<h3>Props</h3>');
+    const g=document.createElement('div'); g.className='emojis';
+    EMOJIS.forEach(em=>{
+      const b=document.createElement('button'); b.textContent=em;
+      b.className = em===activeEmoji?'on':'';
+      b.onclick=()=>{ activeEmoji=em; renderPalette(); };
+      g.appendChild(b);
+    });
+    el.appendChild(g);
+    add('<h3 style="margin-top:6px;">Size</h3>');
+    const row=document.createElement('div'); row.className='row';
+    [1,2,3].forEach(n=>{
+      const b=document.createElement('button'); b.textContent=n+'×'+n;
+      b.className = propSize===n?'on':'';
+      b.onclick=()=>{ propSize=n; renderPalette(); };
+      row.appendChild(b);
+    });
+    el.appendChild(row);
+    add('<div class="hint">Click/drag to stamp · right-click to remove · use Select to move them</div>');
+  } else if(tool==='fog'){
+    add('<h3>Fog of war</h3>');
+    const row=document.createElement('div'); row.className='row';
+    const bAdd=document.createElement('button'); bAdd.textContent='☁ Hide'; bAdd.className=!fogErase?'on':'';
+    bAdd.onclick=()=>{ fogErase=false; renderPalette(); };
+    const bRev=document.createElement('button'); bRev.textContent='🔦 Reveal'; bRev.className=fogErase?'on':'';
+    bRev.onclick=()=>{ fogErase=true; renderPalette(); };
+    row.append(bAdd,bRev); el.appendChild(row);
+    const row2=document.createElement('div'); row2.className='row';
+    [1,2,3,5].forEach(n=>{
+      const b=document.createElement('button'); b.textContent=n+'×'+n;
+      b.className = brushSize===n?'on':'';
+      b.onclick=()=>{ brushSize=n; renderPalette(); };
+      row2.appendChild(b);
+    });
+    el.appendChild(row2);
+    const row3=document.createElement('div'); row3.className='row';
+    const bFill=document.createElement('button'); bFill.textContent='Cover all';
+    bFill.onclick=()=>{ pushUndo(); state.fog.fill(1); fogDirty=true; draw(); scheduleAutosave(); };
+    const bClear=document.createElement('button'); bClear.textContent='Clear all';
+    bClear.onclick=()=>{ pushUndo(); state.fog.fill(0); fogDirty=true; draw(); scheduleAutosave(); };
+    row3.append(bFill,bClear); el.appendChild(row3);
+    add('<div class="hint">Drag to hide · right-drag always reveals. GM sees fog dimmed; players see solid black.</div>');
+  } else if(tool==='token'){
+    add('<h3>Tokens</h3><div class="hint">Pick a token from the library on the right, then click the map to place copies. Switch to Select to move them.</div>');
+  } else if(tool==='ruler'){
+    add('<h3>Ruler</h3><div class="hint">Drag between squares. Shows D&D 5e distance and Pathfinder (5-10-5 diagonals) when they differ. 5 ft per square.</div>');
+  } else if(tool==='select'){
+    add('<h3>Select</h3><div class="hint">Click a token or prop to select; drag to move (snaps to grid — hold Alt for free placement). Del deletes, arrows nudge.</div>');
+  } else if(tool==='pan'){
+    add('<h3>Pan</h3><div class="hint">Drag to pan. Tip: from any tool you can pan with middle-drag or by holding Space, and zoom with the scroll wheel.</div>');
+  }
+}
+
+/* ============================== selection panel ============================== */
+function updateSelPanel(){
+  const el = $('selPanel');
+  const sel = getSel();
+  if(!sel){ el.innerHTML=''; return; }
+  if(selection.kind==='token'){
+    el.innerHTML = '<h3>Selected token</h3>';
+    const mk = (labelTxt, input)=>{ const l=document.createElement('label'); l.append(labelTxt, input); el.appendChild(l); };
+    const nm=document.createElement('input'); nm.type='text'; nm.value=sel.name||'';
+    nm.oninput=()=>{ sel.name=nm.value; draw(); scheduleAutosave(); };
+    mk('Name', nm);
+    const note=document.createElement('input'); note.type='text'; note.value=sel.note||''; note.placeholder='HP 24, poisoned…';
+    note.oninput=()=>{ sel.note=note.value; draw(); scheduleAutosave(); };
+    mk('Badge', note);
+    const sz=document.createElement('select');
+    [[1,'Medium 1×1'],[2,'Large 2×2'],[3,'Huge 3×3'],[4,'Garg. 4×4']].forEach(([v,t])=>{
+      const o=document.createElement('option'); o.value=v; o.textContent=t; if(sel.size===v) o.selected=true; sz.appendChild(o);
+    });
+    sz.onchange=()=>{ pushUndo(); sel.size=+sz.value;
+      sel.col=clamp(sel.col,0,Math.max(0,state.cols-sel.size)); sel.row=clamp(sel.row,0,Math.max(0,state.rows-sel.size));
+      draw(); scheduleAutosave(); };
+    mk('Size', sz);
+    const dead=document.createElement('input'); dead.type='checkbox'; dead.checked=!!sel.dead;
+    dead.onchange=()=>{ sel.dead=dead.checked; draw(); scheduleAutosave(); };
+    mk('Dead / down ☠', dead);
+    const row=document.createElement('div'); row.className='row';
+    const dup=document.createElement('button'); dup.textContent='⧉ Duplicate';
+    dup.onclick=()=>{ pushUndo();
+      const t={...sel, id:uid(), col:clamp(sel.col+1,0,state.cols-sel.size)};
+      state.tokens.push(t); selection={kind:'token', id:t.id}; updateSelPanel(); draw(); scheduleAutosave(); };
+    const del=document.createElement('button'); del.textContent='🗑 Delete'; del.style.borderColor='var(--danger)';
+    del.onclick=deleteSelection;
+    row.append(dup,del); el.appendChild(row);
+  } else {
+    el.innerHTML = '<h3>Selected prop</h3>';
+    const row=document.createElement('div'); row.className='row';
+    [1,2,3].forEach(n=>{
+      const b=document.createElement('button'); b.textContent=n+'×'+n; b.className=sel.size===n?'on':'';
+      b.onclick=()=>{ pushUndo(); sel.size=n;
+        sel.col=clamp(sel.col,0,Math.max(0,state.cols-n)); sel.row=clamp(sel.row,0,Math.max(0,state.rows-n));
+        updateSelPanel(); draw(); scheduleAutosave(); };
+      row.appendChild(b);
+    });
+    el.appendChild(row);
+    const del=document.createElement('button'); del.textContent='🗑 Delete'; del.style.borderColor='var(--danger)';
+    del.onclick=deleteSelection; el.appendChild(del);
+  }
+}
+
+/* ============================== token library ============================== */
+function renderLibrary(){
+  const el = $('libGrid');
+  el.innerHTML='';
+  library.forEach((it,i)=>{
+    ensureImg(it.imgId);
+    const d=document.createElement('div');
+    d.className='libItem'+(i===armedLib?' on':'');
+    d.title='Click, then click the map to place';
+    const im=document.createElement('img'); im.src=images[it.imgId]||''; im.draggable=false;
+    const nm=document.createElement('div'); nm.className='nm'; nm.textContent=it.name||'token';
+    const del=document.createElement('button'); del.className='del'; del.textContent='✕'; del.title='Remove from library';
+    del.onclick=(e)=>{ e.stopPropagation();
+      const imgId=it.imgId;
+      library.splice(i,1);
+      if(!state.tokens.some(t=>t.imgId===imgId)) delete images[imgId];
+      if(armedLib===i) armedLib=-1; else if(armedLib>i) armedLib--;
+      saveLS(LSK.library, library); saveLS(LSK.images, images);
+      renderLibrary(); toast('Removed from library');
+    };
+    d.append(im,nm,del);
+    d.onclick=()=>{ armedLib=i; setTool('token'); renderLibrary(); };
+    el.appendChild(d);
+  });
+  $('libHint').style.display = library.length ? 'none' : 'block';
+}
+
+/* ============================== token creator modal ============================== */
+const tc = {mode:'image', img:null, zoom:1, ox:0, oy:0, ring:'#d43d3d'};
+const tkPrev = $('tkPrev');
+function bakeTokenCanvas(){
+  const S=256, c=document.createElement('canvas'); c.width=c.height=S;
+  const x=c.getContext('2d');
+  x.save();
+  x.beginPath(); x.arc(S/2,S/2,S/2-9,0,Math.PI*2); x.clip();
+  if(tc.mode==='image' && tc.img){
+    const base = S/Math.min(tc.img.naturalWidth, tc.img.naturalHeight) * tc.zoom;
+    const w = tc.img.naturalWidth*base, h = tc.img.naturalHeight*base;
+    x.drawImage(tc.img, S/2-w/2+tc.ox, S/2-h/2+tc.oy, w, h);
+  } else {
+    x.fillStyle = tc.mode==='image' ? '#3a3d45' : $('tkColor').value;
+    x.fillRect(0,0,S,S);
+    const letters = tc.mode==='image' ? '🖼' : ($('tkLetter').value||'?').slice(0,3);
+    x.fillStyle='#fff'; x.font='bold '+(letters.length>2?72:104)+'px system-ui';
+    x.textAlign='center'; x.textBaseline='middle';
+    x.fillText(letters, S/2, S/2+6);
+  }
+  x.restore();
+  x.beginPath(); x.arc(S/2,S/2,S/2-9,0,Math.PI*2);
+  x.lineWidth=15; x.strokeStyle=tc.ring; x.stroke();
+  return c;
+}
+function renderTkPrev(){
+  const x = tkPrev.getContext('2d');
+  x.clearRect(0,0,220,220);
+  x.drawImage(bakeTokenCanvas(), 0, 0, 220, 220);
+}
+$('tkFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const im = new Image();
+  im.onload = ()=>{ tc.img=im; tc.zoom=1; tc.ox=tc.oy=0; $('tkZoom').value=1; renderTkPrev(); };
+  im.src = URL.createObjectURL(f);
+};
+$('tkZoom').oninput = ()=>{ tc.zoom=+$('tkZoom').value; renderTkPrev(); };
+$('tkLetter').oninput = renderTkPrev;
+$('tkColor').oninput = renderTkPrev;
+$('tkRingCustom').oninput = ()=>{ tc.ring=$('tkRingCustom').value;
+  document.querySelectorAll('.ringBtn').forEach(b=>b.classList.remove('on')); renderTkPrev(); };
+document.querySelectorAll('.ringBtn').forEach(b=>b.onclick=()=>{
+  tc.ring=b.dataset.ring;
+  document.querySelectorAll('.ringBtn').forEach(x=>x.classList.toggle('on', x===b));
+  renderTkPrev();
+});
+let tkDrag=null;
+tkPrev.addEventListener('pointerdown', e=>{ tkPrev.setPointerCapture(e.pointerId);
+  tkDrag={x:e.clientX, y:e.clientY, ox:tc.ox, oy:tc.oy}; });
+tkPrev.addEventListener('pointermove', e=>{
+  if(!tkDrag) return;
+  tc.ox = tkDrag.ox + (e.clientX-tkDrag.x)*(256/220);
+  tc.oy = tkDrag.oy + (e.clientY-tkDrag.y)*(256/220);
+  renderTkPrev();
+});
+tkPrev.addEventListener('pointerup', ()=>tkDrag=null);
+function setTkMode(m){
+  tc.mode=m;
+  $('tabImg').classList.toggle('on', m==='image');
+  $('tabLetter').classList.toggle('on', m==='letter');
+  $('tkImgRow').style.display = m==='image'?'flex':'none';
+  $('tkZoomRow').style.display = m==='image'?'flex':'none';
+  $('tkLetterRow').style.display = m==='letter'?'flex':'none';
+  renderTkPrev();
+}
+$('tabImg').onclick=()=>setTkMode('image');
+$('tabLetter').onclick=()=>setTkMode('letter');
+$('btnNewToken').onclick=()=>{ $('mToken').classList.add('open'); renderTkPrev(); $('tkName').focus(); };
+$('tkCancel').onclick=()=>$('mToken').classList.remove('open');
+$('tkSave').onclick=()=>{
+  if(tc.mode==='image' && !tc.img){ toast('Choose an image first (or use the Colored disc tab).'); return; }
+  const dataURL = bakeTokenCanvas().toDataURL('image/png');
+  const imgId = uid();
+  images[imgId] = dataURL;
+  library.push({imgId, name:$('tkName').value.trim()||'Token', size:+$('tkSize').value});
+  const ok1 = saveLS(LSK.images, images), ok2 = saveLS(LSK.library, library);
+  ensureImg(imgId);
+  armedLib = library.length-1;
+  renderLibrary(); setTool('token');
+  $('mToken').classList.remove('open');
+  $('tkName').value=''; tc.img=null; $('tkFile').value='';
+  if(ok1&&ok2) toast('Token added — click the map to place it!');
+};
+
+/* ============================== map setup modal ============================== */
+$('btnNew').onclick=()=>{ $('nmName').value=state.name; $('nmCols').value=state.cols; $('nmRows').value=state.rows;
+  $('nmBgMode').value = state.bg ? state.bg.mode : 'stretch';
+  $('mNew').classList.add('open'); };
+$('nmClose').onclick=()=>$('mNew').classList.remove('open');
+function readDims(){
+  return {c: clamp(Math.round(+$('nmCols').value||30),5,100), r: clamp(Math.round(+$('nmRows').value||20),5,100)};
+}
+$('nmCreate').onclick=()=>{
+  const d=readDims();
+  pushUndo();
+  state = newMapState($('nmName').value.trim()||'New Map', d.c, d.r);
+  $('mapName').value = state.name;
+  terrainDirty=fogDirty=true; selection=null; updateSelPanel();
+  fitView(); draw(); scheduleAutosave();
+  $('mNew').classList.remove('open');
+};
+$('nmResize').onclick=()=>{
+  const d=readDims();
+  pushUndo();
+  const nt=new Array(d.c*d.r).fill(0), nf=new Array(d.c*d.r).fill(0);
+  for(let r=0;r<Math.min(state.rows,d.r);r++) for(let c=0;c<Math.min(state.cols,d.c);c++){
+    nt[r*d.c+c]=state.terrain[idx(c,r)]; nf[r*d.c+c]=state.fog[idx(c,r)];
+  }
+  state.cols=d.c; state.rows=d.r; state.terrain=nt; state.fog=nf;
+  state.name = $('nmName').value.trim()||state.name; $('mapName').value=state.name;
+  const fit = o=>o.size<=d.c && o.size<=d.r;
+  state.tokens = state.tokens.filter(fit); state.props = state.props.filter(fit);
+  for(const o of [...state.tokens, ...state.props]){
+    o.col=clamp(o.col,0,d.c-o.size); o.row=clamp(o.row,0,d.r-o.size);
+  }
+  terrainDirty=fogDirty=true; fitView(); draw(); scheduleAutosave();
+  $('mNew').classList.remove('open');
+};
+$('nmBgFile').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const im=new Image();
+  im.onload=()=>{
+    const MAX=1800;
+    const s=Math.min(1, MAX/Math.max(im.naturalWidth, im.naturalHeight));
+    const c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*s); c.height=Math.round(im.naturalHeight*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const imgId=uid();
+    images[imgId]=c.toDataURL('image/jpeg',0.82);
+    pushUndo();
+    if(state.bg && !state.tokens.some(t=>t.imgId===state.bg.imgId) && !library.some(l=>l.imgId===state.bg.imgId))
+      delete images[state.bg.imgId];
+    state.bg={imgId, mode:$('nmBgMode').value};
+    saveLS(LSK.images, images);
+    ensureImg(imgId); draw(); scheduleAutosave();
+    toast('Background set — size the grid to match your map image.');
+  };
+  im.src=URL.createObjectURL(f);
+};
+$('nmBgMode').onchange=()=>{ if(state.bg){ state.bg.mode=$('nmBgMode').value; draw(); scheduleAutosave(); } };
+$('nmBgClear').onclick=()=>{ if(!state.bg) return; pushUndo(); state.bg=null; draw(); scheduleAutosave(); };
+
+/* ============================== save / load ============================== */
+function usedImages(){
+  const out={};
+  for(const t of state.tokens) if(t.imgId && images[t.imgId]) out[t.imgId]=images[t.imgId];
+  if(state.bg && images[state.bg.imgId]) out[state.bg.imgId]=images[state.bg.imgId];
+  return out;
+}
+function serialize(){ return {app:'mapforge', v:1, state, images:usedImages()}; }
+function loadData(data){
+  if(!data || data.app!=='mapforge' || !data.state){ toast('That file is not a MapForge map.'); return; }
+  Object.assign(images, data.images||{});
+  saveLS(LSK.images, images);
+  state = data.state;
+  if(!state.props) state.props=[];
+  if(!state.tokens) state.tokens=[];
+  $('mapName').value = state.name||'Map';
+  $('btnGrid').classList.toggle('on', !!state.showGrid);
+  $('btnNames').classList.toggle('on', !!state.showNames);
+  for(const t of state.tokens) ensureImg(t.imgId);
+  if(state.bg) ensureImg(state.bg.imgId);
+  undoStack.length=0; redoStack.length=0; selection=null; updateSelPanel();
+  terrainDirty=fogDirty=true; fitView(); draw(); scheduleAutosave();
+}
+function renderSaves(){
+  const maps = loadJSON(LSK.maps, {});
+  const el = $('svList'); el.innerHTML='';
+  const names = Object.keys(maps).sort();
+  if(!names.length) el.innerHTML='<div class="hint">No saved maps yet.</div>';
+  for(const n of names){
+    const d=document.createElement('div'); d.className='saveRow';
+    const s=document.createElement('span'); s.textContent='🗺 '+n; s.style.flex='1';
+    const bl=document.createElement('button'); bl.textContent='Load';
+    bl.onclick=()=>{ loadData(maps[n]); $('mSaves').classList.remove('open'); toast('Loaded "'+n+'"'); };
+    const bd=document.createElement('button'); bd.textContent='✕'; bd.title='Delete save'; bd.style.borderColor='var(--danger)';
+    bd.onclick=()=>{ delete maps[n]; saveLS(LSK.maps, maps); renderSaves(); };
+    d.append(s,bl,bd); el.appendChild(d);
+  }
+}
+$('btnSaves').onclick=()=>{ $('svName').value=state.name; renderSaves(); $('mSaves').classList.add('open'); };
+$('svClose').onclick=()=>$('mSaves').classList.remove('open');
+$('svSave').onclick=()=>{
+  const n = $('svName').value.trim() || state.name || 'Map';
+  state.name = n; $('mapName').value = n;
+  const maps = loadJSON(LSK.maps, {});
+  maps[n] = serialize();
+  if(saveLS(LSK.maps, maps)){ renderSaves(); toast('Saved "'+n+'"'); }
+};
+$('svExport').onclick=()=>{
+  const blob = new Blob([JSON.stringify(serialize())], {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(state.name||'map').replace(/[^\w\- ]+/g,'')+'.mapforge.json';
+  a.click();
+};
+$('svImport').onclick=()=>$('svImportFile').click();
+$('svImportFile').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{ loadData(JSON.parse(rd.result)); $('mSaves').classList.remove('open'); toast('Map imported.'); }
+    catch(err){ toast('Could not read that file.'); } };
+  rd.readAsText(f);
+  e.target.value='';
+};
+
+/* ============================== export png ============================== */
+function exportPNG(player){
+  terrainDirty=fogDirty=true;
+  const c=document.createElement('canvas');
+  c.width=state.cols*CELL; c.height=state.rows*CELL;
+  const keepSel = selection; selection=null;
+  paintWorld(c.getContext('2d'), {player});
+  selection = keepSel;
+  c.toBlob(b=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(b);
+    a.download=(state.name||'map').replace(/[^\w\- ]+/g,'')+(player?' (players)':' (GM)')+'.png';
+    a.click();
+    toast(player ? 'Player map exported — fog is solid, hidden tokens removed.' : 'GM map exported.');
+  });
+  draw();
+}
+$('btnExportGM').onclick=()=>exportPNG(false);
+$('btnExportPl').onclick=()=>exportPNG(true);
+
+/* ============================== topbar toggles ============================== */
+$('mapName').addEventListener('input', ()=>{ state.name=$('mapName').value; scheduleAutosave(); });
+$('btnGrid').onclick=()=>{ state.showGrid=!state.showGrid;
+  $('btnGrid').classList.toggle('on', state.showGrid); draw(); scheduleAutosave(); };
+$('btnNames').onclick=()=>{ state.showNames=!state.showNames;
+  $('btnNames').classList.toggle('on', state.showNames); draw(); scheduleAutosave(); };
+$('btnPlayerView').onclick=()=>{ playerView=!playerView;
+  $('btnPlayerView').classList.toggle('on', playerView); draw(); };
+$('btnUndo').onclick=undo;
+$('btnRedo').onclick=redo;
+$('btnHelp').onclick=()=>$('mHelp').classList.add('open');
+$('helpClose').onclick=()=>{ $('mHelp').classList.remove('open'); try{ localStorage.setItem(LSK.seen,'1'); }catch(e){} };
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('pointerdown', e=>{
+  if(e.target===m) m.classList.remove('open');
+}));
+
+/* ============================== autosave ============================== */
+let autoT=null;
+function scheduleAutosave(){
+  clearTimeout(autoT);
+  autoT=setTimeout(()=>saveLS(LSK.auto, serialize()), 800);
+}
+
+/* ============================== boot ============================== */
+let fitted = false;
+function fitView(){
+  const w=wrap.clientWidth, h=wrap.clientHeight;
+  if(!w||!h) return;
+  const W=state.cols*CELL, H=state.rows*CELL;
+  view.scale = clamp(Math.min(w/(W+90), h/(H+90)), 0.08, 1.4);
+  view.x = -(w/view.scale - W)/2;
+  view.y = -(h/view.scale - H)/2;
+  fitted = true;
+}
+function resizeCanvas(){
+  const dpr = window.devicePixelRatio||1;
+  cv.width = Math.max(1, Math.round(wrap.clientWidth*dpr));
+  cv.height = Math.max(1, Math.round(wrap.clientHeight*dpr));
+  if(!fitted) fitView();
+  draw();
+}
+new ResizeObserver(resizeCanvas).observe(wrap);
+window.addEventListener('resize', resizeCanvas);
+
+for(const it of library) ensureImg(it.imgId);
+const auto = loadJSON(LSK.auto, null);
+if(auto && auto.state){
+  try{ loadData(auto); }catch(e){ /* corrupted autosave — start fresh */ }
+}
+renderLibrary();
+setTool('select');
+resizeCanvas();
+fitView();
+draw();
+if(!loadJSON(LSK.seen, null)) $('mHelp').classList.add('open');
+</script>
+</body>
+</html>
