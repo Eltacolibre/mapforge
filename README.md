@@ -23,6 +23,6 @@ Everything is stored in your browser's local storage. Nothing is ever sent anywh
 
 MapForge is free and always will be. If it saved you an evening of prep:
 
-- ☕ [Buy me a coffee](https://ko-fi.com/bagquestrpg)
+- ☕ [Buy me a coffee](https://ko-fi.com/bagquest)
 - 📕 [GM toolkits and adventures on itch.io](https://bagquest.itch.io)
 - 🎲 [Dice Tray, a dice roller that knows the rules](https://eltacolibre.github.io/dice-tray/)
