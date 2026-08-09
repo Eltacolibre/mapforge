@@ -50,6 +50,28 @@
   .support a:hover{border-color:var(--accent);}
   .support a.primary{background:var(--accent); color:#1a1408; border-color:var(--accent); font-weight:600;}
 
+  /* newsletter capture */
+  #gmList{margin-top:12px; padding:12px 14px; border:1px solid var(--edge); border-radius:8px;
+    background:var(--panel2); font-size:12.5px;}
+  #gmList[hidden]{display:none;}
+  .gml-copy{display:block; margin-bottom:9px;}
+  .gml-heading{display:block; color:var(--accent); font-size:14px; margin-bottom:3px;}
+  .gml-blurb{display:block; color:var(--dim); line-height:1.5;}
+  .gml-row{display:flex; flex-wrap:wrap; gap:8px;}
+  .gml-input{flex:1; min-width:190px; padding:7px 10px;}
+  .gml-input::placeholder{color:#6d707a;}
+  .gml-input:disabled{opacity:.6;}
+  .gml-btn{padding:7px 16px; font-weight:600; background:var(--accent); color:#1a1408;
+    border-color:var(--accent); white-space:nowrap;}
+  .gml-btn:hover:not(:disabled){filter:brightness(1.08);}
+  .gml-btn:disabled{cursor:default; opacity:.6;}
+  .gml-msg{margin-top:7px; color:var(--dim); min-height:1em;}
+  .gml-msg:empty{margin-top:0; min-height:0;}
+  .gml-err{color:var(--danger);}
+  .gml-ok{color:var(--ok); margin-top:0;}
+  .gml-sr{position:absolute; width:1px; height:1px; overflow:hidden;
+    clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap;}
+
   #main{display:flex; flex:1; min-height:0;}
   #left{width:200px; background:var(--panel); border-right:1px solid var(--edge);
     display:flex; flex-direction:column; overflow-y:auto; padding:10px; gap:10px;}
@@ -92,6 +114,9 @@
     padding:18px; width:min(480px, 94vw); max-height:90vh; overflow-y:auto;
     display:flex; flex-direction:column; gap:12px;}
   .box h2{font-size:17px; color:var(--accent);}
+  /* Keep the dismiss button reachable without scrolling the whole help modal. */
+  .frow.sticky-actions{position:sticky; bottom:-18px; margin:0 -18px -18px; padding:12px 18px;
+    background:var(--panel); border-top:1px solid var(--edge);}
   .frow{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
   .frow label{color:var(--dim); font-size:13px; min-width:70px;}
   .tabs{display:flex; gap:4px;}
@@ -273,7 +298,8 @@
     <a href="https://bagquest.itch.io" target="_blank" rel="noopener">📕 GM toolkits</a>
     <a href="https://eltacolibre.github.io/dice-tray/" target="_blank" rel="noopener">🎲 Dice Tray</a>
   </div>
-  <div class="frow" style="justify-content:flex-end;"><button id="helpClose" class="on">Let's roll 🎲</button></div>
+  <div id="gmList" hidden aria-label="Newsletter signup"></div>
+  <div class="frow sticky-actions" style="justify-content:flex-end;"><button id="helpClose" class="on">Let's roll 🎲</button></div>
 </div></div>
 
 <div id="toast"></div>
@@ -1159,6 +1185,117 @@ resizeCanvas();
 fitView();
 draw();
 if(!loadJSON(LSK.seen, null)) $('mHelp').classList.add('open');
+</script>
+
+<!-- ---------- newsletter capture ----------
+     Set FORM_ID to switch this on. While it is empty the block stays hidden,
+     so nothing half-built ships. Canonical source: C:\Users\yanni\gm-list\ -->
+<script>
+(function () {
+  var PROVIDER = 'kit';          // 'kit' | 'buttondown' | 'formspree' | 'custom'
+  var FORM_ID  = '9781527';      // Kit form "GM List - free tools"
+  var SOURCE   = 'mapforge';
+  var DONE_KEY = 'gmListSubscribed';
+
+  var host = document.getElementById('gmList');
+  if (!host || !FORM_ID) return;
+  try { if (localStorage.getItem(DONE_KEY) === '1') return; } catch (e) {}
+
+  function endpoint() {
+    if (PROVIDER === 'kit')        return 'https://app.kit.com/forms/' + FORM_ID + '/subscriptions';
+    if (PROVIDER === 'buttondown') return 'https://buttondown.com/api/emails/embed-subscribe/' + FORM_ID;
+    if (PROVIDER === 'formspree')  return 'https://formspree.io/f/' + FORM_ID;
+    return FORM_ID;
+  }
+
+  function subscribe(email) {
+    var url = endpoint();
+    if (PROVIDER === 'formspree' || PROVIDER === 'custom') {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ email: email, source: SOURCE })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('That did not go through. Try again in a moment.');
+      });
+    }
+    var body = new URLSearchParams();
+    if (PROVIDER === 'kit') { body.set('email_address', email); body.set('fields[source]', SOURCE); }
+    else { body.set('email', email); body.set('tag', SOURCE); }
+    // Buttondown's embed endpoint sends no CORS headers, so its response is opaque.
+    var opaque = PROVIDER === 'buttondown';
+    return fetch(url, {
+      method: 'POST',
+      mode: opaque ? 'no-cors' : 'cors',
+      // Kit answers with an HTML page and a 200 unless JSON is explicitly asked
+      // for — without this header a rejected address looks like a success.
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      body: body.toString()
+    }).then(function (res) {
+      if (opaque) return;
+      if (!res.ok) throw new Error('That did not go through. Try again in a moment.');
+      return res.json().catch(function () { return null; }).then(function (d) {
+        if (!d) throw new Error('That did not go through. Try again in a moment.');
+        if (d.status && d.status !== 'success' && d.status !== 'quarantined') {
+          var m = d.errors && d.errors.messages && d.errors.messages[0];
+          throw new Error(m || 'That did not go through. Try again in a moment.');
+        }
+      });
+    }).catch(function (err) {
+      if (err instanceof TypeError) throw new Error('Network error — check your connection.');
+      throw err;
+    });
+  }
+
+  host.hidden = false;
+  host.innerHTML =
+    '<form class="gml-form" novalidate>' +
+      '<div class="gml-copy">' +
+        '<b class="gml-heading">One GM tool and one usable table, every week.</b>' +
+        '<span class="gml-blurb">Free forever, unsubscribe in one click. ' +
+        'New subscribers get the Session Zero Toolkit.</span>' +
+      '</div>' +
+      '<div class="gml-row">' +
+        '<label class="gml-sr" for="gmlEmail">Email address</label>' +
+        '<input class="gml-input" id="gmlEmail" type="email" inputmode="email" ' +
+          'autocomplete="email" placeholder="you@example.com" required>' +
+        '<button class="gml-btn" type="submit">Send it</button>' +
+      '</div>' +
+      '<p class="gml-msg" role="status" aria-live="polite"></p>' +
+    '</form>';
+
+  var form  = host.querySelector('.gml-form');
+  var input = host.querySelector('.gml-input');
+  var btn   = host.querySelector('.gml-btn');
+  var msg   = host.querySelector('.gml-msg');
+  var busy  = false;
+
+  function say(text, kind) {
+    msg.textContent = text;
+    msg.className = 'gml-msg' + (kind ? ' gml-' + kind : '');
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (busy) return;
+    var email = input.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      say('That does not look like an email address.', 'err');
+      input.focus();
+      return;
+    }
+    busy = true; btn.disabled = true; input.disabled = true;
+    say('Sending…');
+    subscribe(email).then(function () {
+      try { localStorage.setItem(DONE_KEY, '1'); } catch (e) {}
+      form.innerHTML = '<p class="gml-msg gml-ok">You are on the list. ' +
+        'Check your inbox to confirm.</p>';
+    }).catch(function (err) {
+      busy = false; btn.disabled = false; input.disabled = false;
+      say(err.message, 'err');
+    });
+  });
+})();
 </script>
 </body>
 </html>
