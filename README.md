@@ -17,7 +17,15 @@ Runs entirely in your browser — no account, no upload, no subscription.
 
 ## Privacy
 
-Everything is stored in your browser's local storage. Nothing is ever sent anywhere — there is no server.
+Your maps, tokens, and images stay in your browser's local storage. They are never
+uploaded — there is no server to upload them to, and no image you drop in ever leaves
+your machine.
+
+One thing is sent: an anonymous page-view count, so I can tell whether this tool is
+worth continuing to maintain. It is configured cookieless — no cookies, no session
+recording, no click tracking, and no user profile is created. It records that a page
+was opened, and nothing else. Block it with any content blocker and MapForge works
+exactly the same.
 
 ## Support
 
